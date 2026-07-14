@@ -9,10 +9,11 @@ Command-line tool for managing Confluence pages via `af confluence`.
 
 ## Setup
 
-Add the following environment variables to your project's `.env` file:
-- `JIRA_BASE_URL` — Your Atlassian instance URL (e.g., `https://company.atlassian.net`)
-- `JIRA_EMAIL` — Your Atlassian account email
-- `JIRA_API_TOKEN` — API token from https://id.atlassian.com/manage-profile/security/api-tokens
+Add the following environment variables to your project's `.env` file (preferred names first; legacy `JIRA_*` names are still accepted and fall back to these when unset):
+
+- `ATLASSIAN_BASE_URL` — Your Atlassian instance URL (e.g., `https://company.atlassian.net`)
+- `ATLASSIAN_EMAIL` — Your Atlassian account email
+- `ATLASSIAN_API_TOKEN` — API token from https://id.atlassian.com/manage-profile/security/api-tokens
 
 Uses the same Atlassian credentials as the Jira skill.
 
@@ -22,18 +23,20 @@ If the project instructions specify a default Confluence space key (e.g., `Confl
 
 ## Quick Reference
 
-Run `af confluence --help` for all options.
+Run bare `af confluence` (no subcommand) for the full command and flag reference. Note `af confluence --help` is intercepted by af's router and prints only a short stub.
+
+`--limit N` is a global option (default: 50). Every result-listing subcommand honours it — `list`, `search`, `tree`, `comments`, `labels`, `attachments`, and `spaces`.
 
 ### Read Operations
 
 - `af confluence get <page-id>` — Get page content and metadata
 - `af confluence list <space-key> [--limit N]` — List pages in a space
-- `af confluence search "<cql>"` — Search with CQL
-- `af confluence tree <page-id>` — Show page and its children
-- `af confluence comments <page-id>` — List comments on a page
-- `af confluence labels <page-id>` — List labels on a page
-- `af confluence attachments <page-id>` — List attachments on a page
-- `af confluence spaces` — List all spaces
+- `af confluence search "<cql>" [--limit N]` — Search with CQL
+- `af confluence tree <page-id> [--limit N]` — Show page and its children (`--limit` caps the children listed)
+- `af confluence comments <page-id> [--limit N]` — List comments on a page
+- `af confluence labels <page-id> [--limit N]` — List labels on a page
+- `af confluence attachments <page-id> [--limit N]` — List attachments on a page
+- `af confluence spaces [--limit N]` — List all spaces
 - `af confluence space <space-key>` — Get space details
 
 ### Write Operations
@@ -42,8 +45,8 @@ Run `af confluence --help` for all options.
 - `af confluence update <page-id> [--title "<text>"] [--body "<text>"] [--body-file <path>] [--status draft|current] [--message "<text>"]`
 - `af confluence delete <page-id>`
 - `af confluence comment <page-id> --add "<text>"`
-- `af confluence label <page-id> --add "<name>"`
-- `af confluence label <page-id> --remove "<name>"`
+- `af confluence label <page-id> --add "<name>[,<name>...]"` — Comma-separated list adds several labels in one call
+- `af confluence label <page-id> --remove "<name>"` — One label at a time (not comma-split)
 - `af confluence attach <page-id> <file>` — Upload an attachment
 
 ## Output Formats
@@ -111,7 +114,10 @@ af confluence labels 12345
 # Add a label
 af confluence label 12345 --add "reviewed"
 
-# Remove a label
+# Add several labels in one call (comma-separated)
+af confluence label 12345 --add "reviewed,architecture,q1-roadmap"
+
+# Remove a label (one at a time — --remove is not comma-split)
 af confluence label 12345 --remove "draft"
 
 # Bulk label: add to multiple pages
@@ -165,5 +171,5 @@ af confluence search "creator = currentUser() AND space = TEAM"
 ## Error Handling
 
 - Errors print to stderr
-- With `--json`: `{"error": "message"}`
+- With `--json`, API/client failures are wrapped as `{"error": "message"}`. Argument-validation failures (missing page ID, missing `--add`, etc.) ignore `--json` and print plain text — don't assume stderr is always parseable JSON
 - Exit codes: `0` success, `1` error

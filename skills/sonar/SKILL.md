@@ -25,19 +25,23 @@ There is intentionally no `af.json` block for Sonar — the properties file is t
 
 ## Quick Reference
 
-Run `af sonar --help` for all options.
+Run bare `af sonar` (no subcommand) for the full command and flag reference. Note `af sonar --help` is intercepted by af's router and prints only a short stub.
 
 - `af sonar pr <id>` — Quality gate + top new issues + measures for a Bitbucket PR
 - `af sonar pr` — Same, auto-detecting the PR id from the current branch's open Bitbucket PR
-- `af sonar pr <id> --issues` — Full new-issues list (not just the top 4)
+- `af sonar pr <id> --issues` — List every fetched new issue instead of the top 4
 - `af sonar pr <id> --json` — Raw JSON for scripting
 - `af sonar gate` — Quality gate status for the main branch
 - `af sonar prs` — All PRs known to SonarQube
 
 ## Output Formats
 
-- Default: Markdown summary with gate status, top issues, and key measures
+- Default: colourised, indented terminal text — gate status, issues, key measures, and a dashboard link. Not Markdown; don't paste it into a PR comment expecting it to render.
 - JSON: Add `--json` for raw SonarQube API responses
+
+## Issue Limits
+
+`af sonar pr` always fetches **one page of at most 100 new issues** — there is no pagination. `--issues` changes only the rendering: it prints every issue on that page instead of the top 4. On a PR with more than 100 new issues, `--issues` shows the first 100, not all of them. Use the dashboard link for the true full list.
 
 ## Exit Codes
 
@@ -51,7 +55,7 @@ Run `af sonar --help` for all options.
 ### Check the gate on a PR you're reviewing
 
 ```bash
-# Explicit PR id — same number as af bb pr 42
+# Explicit PR id — same number as af bb pr get 42
 af sonar pr 42
 
 # Auto-detect from the current branch
@@ -59,10 +63,10 @@ git checkout feature/auth-rewrite
 af sonar pr
 ```
 
-### See the full list of new issues
+### See the new issues in full
 
 ```bash
-# Default trims to the top 4 — pass --issues for everything
+# Default trims to the top 4 — pass --issues to print the whole fetched page (max 100)
 af sonar pr 42 --issues
 ```
 
@@ -88,9 +92,13 @@ if ! af sonar gate >/dev/null; then
   exit 1
 fi
 
-# Extract a specific measure with jq
-af sonar pr 42 --json | jq '.measures.new_coverage'
+# Extract a specific measure with jq.
+# `measures` is the raw /api/measures/component body, so the metrics live in
+# .measures.component.measures[] as {metric, value} pairs — there is no .measures.new_coverage.
+af sonar pr 42 --json | jq -r '.measures.component.measures[] | select(.metric=="new_coverage") | .value'
 ```
+
+The `--json` payload for `af sonar pr` is `{project, pullRequest, gate, issues, measures, dashboardUrl}`, each of `gate`/`issues`/`measures` being the untouched SonarQube API response. `af sonar gate --json` prints the quality gate response on its own (`.projectStatus.status`), and `af sonar prs --json` the raw PR list.
 
 ## PR Auto-Detection
 
@@ -101,12 +109,12 @@ af sonar pr 42 --json | jq '.measures.new_coverage'
 - Missing Bitbucket credentials
 - Detached `HEAD`
 
-Each error message suggests `af sonar pr <id>` as the explicit escape hatch. Auto-detection requires the same `BITBUCKET_*` env vars as the [[bitbucket]] skill.
+Each error message suggests `af sonar pr <id>` as the explicit escape hatch. Auto-detection requires the same `BITBUCKET_*` env vars as the `bitbucket` skill.
 
 ## Tips
 
-- **Pair with `af bb pr <id>`** — same numeric id, complementary views (code review vs. quality gate)
-- **`--issues` for full noise** — the trimmed default is for at-a-glance review; reach for `--issues` when triaging
+- **Pair with `af bb pr get <id>`** — same numeric id, complementary views (code review vs. quality gate)
+- **`--issues` for full noise** — the trimmed default is for at-a-glance review; reach for `--issues` when triaging, remembering the 100-issue page cap
 - **Exit codes are scriptable** — `af sonar pr 42 && echo ok || echo red` is idiomatic
 - **No mutations** — this command is read-only by design; issue assign/transition and hotspot management are deferred
 
@@ -121,6 +129,7 @@ The following are intentionally not part of `af sonar`:
 
 ## Error Handling
 
-- Errors print to stderr
-- With `--json`: `{"error": "message"}`
-- Exit codes: `0` success / gate OK, `1` error / gate ERROR
+- Without `--json`: errors print to **stderr** as red text
+- With `--json`: config errors, PR auto-detection failures, and SonarQube API errors are emitted as `{"error": "message"}` on **stdout** instead — so redirecting stdout captures them, and `2>/dev/null` will not suppress them. Parse the JSON for `.error` rather than assuming a successful payload.
+- Argument-parse errors (an unknown flag, or `--project` with no value) and an unknown subcommand ignore `--json` and always print plain text to stderr
+- Exit codes: `0` success / gate OK, `1` error / gate ERROR (in every error case above)
