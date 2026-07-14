@@ -49,30 +49,31 @@ cp -r skills/typescript-react-standards ~/.claude/skills/
 | [typescript-react-standards](skills/typescript-react-standards/) | Opinionated TypeScript and React conventions, project structure, and testing approach                                          |
 | [autopilot](skills/autopilot/)                                   | Autonomously pick up a Jira issue and complete it end-to-end — plan, implement, test, verify, archive, commit, push, verify CI |
 | [bitbucket](skills/bitbucket/)                                   | Manage Bitbucket Cloud pull requests, comments, tasks, and pipelines from the command line                                     |
+| [jenkins](skills/jenkins/)                                       | Read-only Jenkins build visibility — jobs, builds, console logs, pipeline stages, and the queue                                |
 | [sonar](skills/sonar/)                                           | Inspect SonarQube quality gates, issues, and measures for a Bitbucket PR or main branch                                        |
 
 ## Environment setup
 
-The four `af` CLI skills — [jira](skills/jira/), [confluence](skills/confluence/), [bitbucket](skills/bitbucket/), and [sonar](skills/sonar/) — authenticate with credentials supplied as environment variables. Each skill's **Setup** section documents these in a project `.env` file, which is the method the skills describe. The commands below show how to set the same variables as shell or OS-level environment variables on each platform.
+The `af` CLI skills — [jira](skills/jira/), [confluence](skills/confluence/), [bitbucket](skills/bitbucket/), [sonar](skills/sonar/), and [jenkins](skills/jenkins/) — authenticate with credentials supplied as environment variables. The workflow skills shell out to `af` too and need the same credentials: [start-work](skills/start-work/), [complete-work](skills/complete-work/), and [autopilot](skills/autopilot/) all run `af jira`, and complete-work and autopilot additionally run `af jenkins` to verify CI. (Only [commit-work](skills/commit-work/) needs no credentials — its single `af` call is `af changes`, which reads none.) Each skill's **Setup** section documents these in a project `.env` file, which is the method the skills describe. The commands below show how to set the same variables as shell or OS-level environment variables on each platform.
 
-| Variable               | Required | Skills            | Notes                                                                                                                  |
-| ---------------------- | -------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `ATLASSIAN_BASE_URL`   | Yes      | jira              | Atlassian instance URL, e.g. `https://company.atlassian.net`. Legacy alias `JIRA_BASE_URL` (the name Confluence uses). |
-| `ATLASSIAN_EMAIL`      | Yes      | jira              | Atlassian account email. Legacy alias `JIRA_EMAIL`. Also the first fallback for `BITBUCKET_USERNAME`.                  |
-| `ATLASSIAN_API_TOKEN`  | Yes      | jira              | Atlassian API token. Legacy alias `JIRA_API_TOKEN`.                                                                    |
-| `JIRA_BASE_URL`        | Yes      | confluence        | Atlassian instance URL — the base-URL variable Confluence documents. Also the legacy fallback for `ATLASSIAN_BASE_URL`. |
-| `JIRA_EMAIL`           | Yes      | confluence        | Atlassian account email — the email variable Confluence documents. Legacy fallback for `ATLASSIAN_EMAIL`; also the second fallback for `BITBUCKET_USERNAME`. |
-| `JIRA_API_TOKEN`       | Yes      | confluence        | Atlassian API token — the token variable Confluence documents (same Atlassian credentials as Jira). Legacy fallback for `ATLASSIAN_API_TOKEN`. |
-| `BITBUCKET_USERNAME`   | Optional | bitbucket, sonar  | Bitbucket username or workspace token label. Falls back to `ATLASSIAN_EMAIL`, then `JIRA_EMAIL`.                       |
-| `BITBUCKET_API_TOKEN`  | Yes      | bitbucket, sonar  | Bitbucket Cloud workspace API token or app password. Legacy alias `BITBUCKET_APP_PASSWORD`.                            |
-| `SONAR_TOKEN`          | Yes      | sonar             | SonarQube user bearer token.                                                                                           |
-| `SONAR_BASE_URL`       | Optional | sonar             | Self-hosted SonarQube URL. Falls back to `sonar.host.url` in `sonar-project.properties`.                               |
+| Variable              | Required | Skills                                                 | Notes                                                                                                 |
+| --------------------- | -------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `ATLASSIAN_BASE_URL`  | Yes      | jira, confluence, start-work, complete-work, autopilot | Atlassian instance URL, e.g. `https://company.atlassian.net`. Legacy alias `JIRA_BASE_URL`.           |
+| `ATLASSIAN_EMAIL`     | Yes      | jira, confluence, start-work, complete-work, autopilot | Atlassian account email. Legacy alias `JIRA_EMAIL`. Also the first fallback for `BITBUCKET_USERNAME`. |
+| `ATLASSIAN_API_TOKEN` | Yes      | jira, confluence, start-work, complete-work, autopilot | Atlassian API token. Legacy alias `JIRA_API_TOKEN`.                                                   |
+| `JENKINS_BASE_URL`    | Yes      | jenkins, complete-work, autopilot                      | Jenkins instance URL, e.g. `https://jenkins.example.com`. No alias, no fallback.                      |
+| `JENKINS_USER`        | Yes      | jenkins, complete-work, autopilot                      | Jenkins username. No alias, no fallback.                                                              |
+| `JENKINS_API_TOKEN`   | Yes      | jenkins, complete-work, autopilot                      | Jenkins API token. No alias, no fallback.                                                             |
+| `BITBUCKET_USERNAME`  | Optional | bitbucket, sonar                                       | Bitbucket username or workspace token label. Falls back to `ATLASSIAN_EMAIL`, then `JIRA_EMAIL`.      |
+| `BITBUCKET_API_TOKEN` | Yes (bitbucket) | bitbucket, sonar                                | Bitbucket Cloud workspace API token or app password. Legacy alias `BITBUCKET_APP_PASSWORD`. Optional for sonar — only needed to auto-detect the PR id for `af sonar pr` with no id; pass `af sonar pr <id>` explicitly and no Bitbucket credentials are required. |
+| `SONAR_TOKEN`         | Yes      | sonar                                                  | SonarQube user bearer token. No fallback — secrets are never read from `sonar-project.properties`.    |
+| `SONAR_BASE_URL`      | Optional | sonar                                                  | Self-hosted SonarQube URL. Falls back to `sonar.host.url` in `sonar-project.properties`.              |
 
-**Atlassian naming:** Confluence is documented with the `JIRA_*` names, while Jira prefers the `ATLASSIAN_*` names and falls back to `JIRA_*` when those are unset — so setting the `JIRA_*` trio satisfies both skills.
+**One Atlassian trio serves both Jira and Confluence:** Confluence has no variables of its own — `af` resolves Jira and Confluence credentials through the same code path, preferring `ATLASSIAN_BASE_URL` / `ATLASSIAN_EMAIL` / `ATLASSIAN_API_TOKEN` and falling back to `JIRA_BASE_URL` / `JIRA_EMAIL` / `JIRA_API_TOKEN` when the `ATLASSIAN_*` name is unset. The `JIRA_*` trio is a **legacy alias**, not a second credential set: set the `ATLASSIAN_*` trio and both skills are satisfied. When both are set, `ATLASSIAN_*` wins.
 
-**Bitbucket / Sonar are separate:** Bitbucket Cloud auth is **not** interchangeable with Jira/Confluence — a Jira-scoped Atlassian token returns `401`. SonarQube uses its own token as well.
+**Bitbucket / Sonar / Jenkins are separate:** Bitbucket Cloud auth is **not** interchangeable with Jira/Confluence — a Jira-scoped Atlassian token returns `401`. SonarQube and Jenkins use their own tokens as well. The `JENKINS_*` trio has no aliases and no fallbacks — all three must be set, or `af jenkins` fails with `<NAME> is not set`, taking the CI-verification phase of complete-work and autopilot down with it.
 
-**Generating tokens:** Atlassian API token → <https://id.atlassian.com/manage-profile/security/api-tokens>; Bitbucket workspace API token → `https://bitbucket.org/<workspace>/workspace/settings/api-tokens` (legacy app password → <https://bitbucket.org/account/settings/app-passwords/>); SonarQube user token → `<sonar>/account/security`.
+**Generating tokens:** Atlassian API token → <https://id.atlassian.com/manage-profile/security/api-tokens>; Bitbucket workspace API token → `https://bitbucket.org/<workspace>/workspace/settings/api-tokens` (legacy app password → <https://bitbucket.org/account/settings/app-passwords/>); SonarQube user token → `<sonar>/account/security`; Jenkins API token → your Jenkins user page → **Configure** → **API Token** → **Add new Token**.
 
 ### macOS / Linux
 
@@ -121,6 +122,30 @@ setx ATLASSIAN_API_TOKEN "your-token-here"
 > Persistent changes (`setx` / `SetEnvironmentVariable`) only affect **new** terminals — reopen your shell to pick them up. (`setx` also silently truncates values longer than 1024 characters, though API tokens are well under that limit.) Prefer a GUI? **Start → "Edit environment variables for your account" → New…** under **User variables**.
 
 Each skill's own **Setup** section lists exactly which of these variables it needs.
+
+### Per-project `af.json`
+
+Credentials live in the environment; **per-project settings** live in an optional `af.json` at the repo root. `af` reads it from the working directory — no file, no problem, everything falls back to defaults.
+
+```json
+{
+    "bitbucket": { "workspace": "myws", "repo": "myrepo" },
+    "jira": {
+        "customFields": {
+            "storyPoints": { "id": "customfield_10016" },
+            "sprint": { "id": "customfield_10020", "type": "sprint" }
+        }
+    },
+    "stopHook": {
+        "ignoredPaths": ["openspec/", "docs/"],
+        "command": "npm run test:e2e"
+    }
+}
+```
+
+- **`jira.customFields`** — maps a friendly alias to a Jira custom field `id` (plus an optional `type`), so you can say `storyPoints` instead of `customfield_10016`. The [jira](skills/jira/) skill relies on these aliases; see its SKILL.md for the supported field types.
+- **`bitbucket`** — default `workspace` / `repo` for the [bitbucket](skills/bitbucket/) skill. Resolution order: `--workspace` / `--repo` flags, then `af.json`, then the git `origin` remote when it points at `bitbucket.org`. (Sonar deliberately has no `af.json` block.)
+- **`stopHook`** — configures `af stop-hook`, the Claude Code Stop hook that inspects the git diff and skips the slow E2E run when only ignored paths changed. Defaults to `ignoredPaths: ["openspec/"]` and `command: "af e2e"`; an `ignoredPaths` you supply **replaces** the default list rather than extending it.
 
 ## Skill Format
 
