@@ -20,7 +20,7 @@ Close out a finished unit of work: archive the OpenSpec change, commit with trai
 3. **If an issue key was found:** Fetch the issue details using `af jira get <issue-key>` to verify it exists and get the summary. **If no issue key was found:** Skip all Jira operations (steps 3, 6) and omit the `Issue=` trailer in step 5.
 4. **Archive the OpenSpec change (if not already archived):**
    - Check if `openspec/changes/<id>/` directory exists
-   - If it exists, invoke `/opsx:archive` (Skill tool) with the `<change-id>`
+   - If it exists, invoke the `openspec-archive-change` skill (Skill tool) with the `<change-id>`
    - If the directory does not exist (already archived), skip this step
 5. Commit with trailers:
    ```bash
@@ -30,12 +30,16 @@ Close out a finished unit of work: archive the OpenSpec change, commit with trai
      --trailer "OpenSpec-Id=<change-id>"
    ```
    Where `<summary>` is derived from the Jira issue (if available) or from the OpenSpec proposal title. Only include the `--trailer "Issue=<issue-key>"` flag when an issue key is present.
-6. **If an issue key was found:** Transition the issue to "Done" using `af jira transition <issue-key> --to "Done"`. If this fails, run `af jira transitions <issue-key>` to find the correct completion status name. **If no issue key:** Skip this step.
+6. **If an issue key was found:** Transition the issue to "Done", always supplying a resolution so the issue does not close with an empty Resolution field:
+   ```bash
+   af jira transition <issue-key> --to "Done" --resolution "Fixed" --comment "<change-id> archived and pushed"
+   ```
+   Status and resolution names are workflow-specific. If this fails, run `af jira transitions <issue-key>` — it lists the available transitions and the fields each one's screen requires — then retry with the correct `--to` / `--resolution` names (add `--field name=value` for any other required screen field). **If no issue key:** Skip this step.
 7. Push to remote: `git push`
 
 ## CI Verification
 
-8. Read the Jenkins job path from the project's CLAUDE.md (e.g., `Jenkins job: folder/pipeline-name`). If not configured, skip this phase. The full job path includes the current branch: `<job-path>/<branch>`.
+8. Read the Jenkins job path from the project's CLAUDE.md (e.g., `Jenkins job: folder/pipeline-name`). If not configured, skip this phase. Job paths use `/` to separate folder/pipeline/branch segments, so the path to poll is the branch build the push just triggered: `<job-path>/<branch>` — not the bare `<job-path>`, which is the multibranch parent. (`af jenkins branches <job-path>` lists the per-branch build statuses.)
 
 9. Wait ~30 seconds for Jenkins to pick up the push, then poll build status:
    ```bash
@@ -47,7 +51,7 @@ Close out a finished unit of work: archive the OpenSpec change, commit with trai
 
 11. **If build fails**:
     - Run `af jenkins stages <job-path>/<branch>` to identify the failing stage
-    - Run `af jenkins stage-log <job-path>/<branch> <failing-stage>` to read the error output
+    - Run `af jenkins stage-log <job-path>/<branch> "<failing-stage>"` to read the error output (arg order is `<name> <stage> [number|latest]`)
     - Fix the code based on the failure
     - Commit the fix using the same `git add -A && git commit -m "<summary>" --trailer ...` pattern from step 5, push, and poll again
 
@@ -56,5 +60,5 @@ Close out a finished unit of work: archive the OpenSpec change, commit with trai
 ## Reference
 
 - Run `openspec --help` for OpenSpec CLI options
-- Run `af jira --help` for Jira CLI options
-- Run `af jenkins --help` for Jenkins CLI options
+- See the `jira` skill, or run bare `af jira` (not `af jira --help`, which is only a stub) for the full CLI reference
+- See the `jenkins` skill for job paths, polling, and stage logs; run bare `af jenkins` for the full CLI reference

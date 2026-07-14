@@ -34,7 +34,7 @@ Examples:
 
 1. Fetch the issue details using `af jira get <issue-key>`.
 
-2. Assign the issue to yourself using `af jira assign <issue-key> --to $(af jira get <issue-key> --json | jq -r '.reporter.emailAddress')` — but first check who the current user is by looking at the Jira config or asking.
+2. Assign the issue to yourself using `af jira assign <issue-key> --to "$ATLASSIAN_EMAIL"`. `af` authenticates as the account in `ATLASSIAN_EMAIL` (legacy: `JIRA_EMAIL`), so that is "yourself" — do not derive an assignee from the issue's reporter field.
 
 3. Transition the issue to "In Progress" using `af jira transition <issue-key> --to "In Progress"`. If this fails, run `af jira transitions <issue-key>` to find the correct status name.
 
@@ -42,7 +42,7 @@ Examples:
 
 ## Phase 2: Fast-Forward Artifacts
 
-5. Invoke `/opsx:ff` (Skill tool) with the `<change-id>`.
+5. Invoke the `openspec-ff-change` skill (Skill tool) with the `<change-id>`.
 
    Enrich the proposal artifact with Jira context:
    - Jira issue link: `**Jira**: [ISSUE-KEY](jira-url)`
@@ -55,7 +55,7 @@ Examples:
 
 ## Phase 3: Implement
 
-6. Invoke `/opsx:apply` (Skill tool) with the `<change-id>`.
+6. Invoke the `openspec-apply-change` skill (Skill tool) with the `<change-id>`.
 
    This implements all tasks from the generated tasks.md. Let the skill run through all tasks without interruption.
 
@@ -76,14 +76,17 @@ Examples:
      ```bash
      af e2e npm run e2e -- --update-snapshots
      ```
-   - Use `--grep "pattern"` to iterate faster on the specific failing test
-   - Once the targeted test passes, run the full suite without `--grep` to confirm nothing else broke
+   - To iterate faster on the specific failing test, pass the full test command — bare args to `af e2e` are the *entire* container command, so `--grep` must be forwarded through the runner:
+     ```bash
+     af e2e npm run e2e -- --grep "booking"
+     ```
+   - Once the targeted test passes, run the full suite (plain `af e2e`, no `--grep`) to confirm nothing else broke
 
    **Escape valve**: If E2E tests still fail after **3 full-suite attempts**, **STOP** and report which tests are failing, what fixes were attempted, and the current state.
 
 ## Phase 5: Verify
 
-9. Invoke `/opsx:verify` (Skill tool) with the `<change-id>`.
+9. Invoke the `openspec-verify-change` skill (Skill tool) with the `<change-id>`.
 
 10. Handle verification results autonomously:
     - **CRITICAL issues**: Attempt to fix them (complete tasks, implement missing requirements). After fixing, re-run verification once. If critical issues persist, **STOP** and report.
@@ -93,7 +96,7 @@ Examples:
 ## Phase 6: Complete
 
 11. **Archive the OpenSpec change:**
-    Invoke `/opsx:archive` (Skill tool) with the `<change-id>`.
+    Invoke the `openspec-archive-change` skill (Skill tool) with the `<change-id>`.
 
     In auto mode, when the archive skill encounters prompts:
     - Incomplete artifacts/tasks warnings: proceed
@@ -107,11 +110,11 @@ Examples:
       --trailer "OpenSpec-Id=<change-id>"
     ```
 
-13. **Transition Jira to Done:**
+13. **Transition Jira to Done** — always supply a resolution, or the issue closes with an empty Resolution field:
     ```bash
-    af jira transition <issue-key> --to "Done"
+    af jira transition <issue-key> --to "Done" --resolution "Fixed" --comment "<change-id> archived and pushed"
     ```
-    If this fails, run `af jira transitions <issue-key>` to find the correct completion status name.
+    Status and resolution names are workflow-specific. In auto mode, if this fails, run `af jira transitions <issue-key>` — it lists the available transitions and the fields each one's screen requires — then retry with the correct `--to` / `--resolution` names (add `--field name=value` for any other required screen field).
 
 14. **Push to remote:**
     ```bash
@@ -120,19 +123,19 @@ Examples:
 
 ## Phase 7: CI Verification
 
-15. Read the Jenkins job path from the project's CLAUDE.md (e.g., `Jenkins job: folder/job-name`). If not configured, skip this phase and warn the user.
+15. Read the Jenkins job path from the project's CLAUDE.md (e.g., `Jenkins job: folder/pipeline-name`). If not configured, skip this phase and warn the user. Job paths use `/` to separate folder/pipeline/branch segments, so the path to poll is the **branch** build the push just triggered: `<job-path>/<branch>` — not the bare `<job-path>`, which is the multibranch parent. (`af jenkins branches <job-path>` lists the per-branch build statuses.)
 
 16. Wait ~30 seconds for Jenkins to pick up the push, then poll build status:
     ```bash
-    af jenkins build <job-path> latest --json
+    af jenkins build <job-path>/<branch> latest --json
     ```
     Repeat every 30 seconds until the build is no longer in progress (check the `building` field or `result` field in JSON output).
 
 17. **If build succeeds**: continue to final summary.
 
 18. **If build fails**:
-    - Run `af jenkins stages <job-path> latest` to identify the failing stage
-    - Run `af jenkins stage-log <job-path> <failing-stage> latest` to read the error output
+    - Run `af jenkins stages <job-path>/<branch> latest` to identify the failing stage
+    - Run `af jenkins stage-log <job-path>/<branch> "<failing-stage>" latest` to read the error output (arg order is `<name> <stage> [number|latest]`)
     - Fix the code based on the failure
     - Commit the fix using the same `git add -A && git commit -m "<issue-summary>" --trailer ...` pattern from Phase 6 step 12, push, and poll again
 
@@ -191,6 +194,6 @@ If the project instructions specify a default Jira project key (e.g., `Jira proj
 ## Reference
 
 - See `openspec/AGENTS.md` for OpenSpec conventions
-- Run `af jira --help` for Jira CLI options
+- See the `jira` skill, or run bare `af jira` (not `af jira --help`, which is only a stub) for the full CLI reference
 - See `/opsx:ff`, `/opsx:apply`, `/opsx:verify`, `/opsx:archive` for individual phase details
-- Run `af jenkins --help` for Jenkins CLI options
+- See the `jenkins` skill for job paths, polling, and stage logs; run bare `af jenkins` for the full CLI reference

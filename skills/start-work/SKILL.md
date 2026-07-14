@@ -30,7 +30,7 @@ Examples:
    3. Display the issue summary and ask the user for confirmation before proceeding
    4. If no backlog issues found: inform the user the Selected for Development column is empty and stop
 1. Fetch the issue details using `af jira get <issue-key>`.
-2. Assign the issue to yourself using `af jira assign <issue-key> --to $(af jira get <issue-key> --json | jq -r '.reporter.emailAddress')` — but first check who the current user is by looking at the Jira config or asking.
+2. Assign the issue to yourself using `af jira assign <issue-key> --to "$ATLASSIAN_EMAIL"`. `af` authenticates as the account in `ATLASSIAN_EMAIL` (legacy: `JIRA_EMAIL`), so that is "yourself" — do not derive an assignee from the issue's reporter field.
 3. Transition the issue to "In Progress" using `af jira transition <issue-key> --to "In Progress"`. If this fails, run `af jira transitions <issue-key>` to find the correct status name.
 4. Create an OpenSpec change using the OPSX workflow:
    - Derive a `change-id` from the issue key and summary (kebab-case, verb-led)
@@ -52,5 +52,5 @@ If the project instructions specify a default Jira project key (e.g., `Jira proj
 ## Reference
 
 - See `openspec/AGENTS.md` for OpenSpec conventions
-- Run `af jira --help` for Jira CLI options
+- See the `jira` skill, or run bare `af jira` (not `af jira --help`, which is only a stub) for the full CLI reference
 - See `/opsx:new` and `/opsx:ff` for the full artifact workflow
