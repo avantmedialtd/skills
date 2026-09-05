@@ -1,6 +1,6 @@
 # Avant Media Skills
 
-Private agent skills for [Avant Media Ltd](https://avantmedia.co.uk). Opinionated development standards and workflows used across our projects.
+Agent skills for [Avant Media Ltd](https://avantmedia.co.uk). Opinionated development standards and workflows used across our projects.
 
 ## Installation
 
@@ -169,7 +169,7 @@ python3 scripts/package_skill.py skills/typescript-react-standards dist/
 
 ## Contributing
 
-This is a private repository. Skills reflect Avant Media's conventions and are not intended as universal best practices. If you're on the team, open a PR — the SKILL.md is the source of truth.
+Skills reflect Avant Media's conventions and are not intended as universal best practices. If you're on the team, open a PR — the SKILL.md is the source of truth.
 
 ## Licence
 
