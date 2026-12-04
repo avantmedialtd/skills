@@ -43,7 +43,7 @@ cp -r skills/typescript-react-standards ~/.claude/skills/
 | [complete-work](skills/complete-work/)                           | Archive an OpenSpec change, commit with trailers, transition the Jira issue to Done, push, and verify CI                       |
 | [confluence](skills/confluence/)                                 | Manage Confluence pages, spaces, comments, labels, attachments, and wiki search from the command line                          |
 | [e2e-testing](skills/e2e-testing/)                               | E2E and visual regression testing with Playwright — test commands, patterns, and debugging tips                                |
-| [jira](skills/jira/)                                             | Manage Jira issues, custom fields, links, and versions from the command line                                                   |
+| [jira](skills/jira/)                                             | Manage Jira issues, service desk requests, attachments, custom fields, links, and versions from the command line               |
 | [power-stack](skills/power-stack/)                               | Bun / Elysia / React / MUI monorepo blueprint — tech stack, conventions, and wiring patterns                                   |
 | [start-work](skills/start-work/)                                 | Assign a Jira issue to yourself and convert it into an OpenSpec proposal; hands off to the OPSX workflow                       |
 | [typescript-react-standards](skills/typescript-react-standards/) | Opinionated TypeScript and React conventions, project structure, and testing approach                                          |

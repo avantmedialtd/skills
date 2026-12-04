@@ -1,6 +1,6 @@
 ---
 name: bitbucket
-description: Manage Bitbucket Cloud pull requests, comments, tasks, and pipelines from the command line, and inspect any Bitbucket repo read-only without cloning it. Use when working with PRs, reviewing code, leaving inline comments, resolving comment threads, creating PR tasks, checking whether a PR is green, listing PR reviewers or activity, triggering or inspecting Bitbucket Pipelines, or looking up reviewer account IDs. Also use to read a file, browse a directory, list branches/tags/commits, or diff two refs on a remote Bitbucket repository you have not cloned.
+description: Manage Bitbucket Cloud pull requests, comments, tasks, and pipelines from the command line, and inspect any Bitbucket repo read-only without cloning it. Use when working with PRs, listing your own open PRs across workspaces, opening a draft PR or marking one ready for review, checking review state, builds and merge conflicts across PRs, reviewing code, leaving inline comments, resolving comment threads, creating PR tasks, checking whether a PR is green, listing PR reviewers or activity, triggering or inspecting Bitbucket Pipelines, or looking up reviewer account IDs. Also use to read a file, browse a directory, list branches/tags/commits, or diff two refs on a remote Bitbucket repository you have not cloned.
 ---
 
 # Bitbucket Cloud CLI
@@ -75,12 +75,15 @@ There is **no per-subcommand help**. `af bb pr --help` prints the single full co
 
 ### Pull Requests
 
-- `af bb pr list [--state OPEN|MERGED|DECLINED|SUPERSEDED|ALL] [--mine | --author Q]`
+- `af bb pr list [--state OPEN|MERGED|DECLINED|SUPERSEDED|ALL] [--mine | --author Q] [--draft | --ready] [--checks]`
+- `af bb pr mine [--state …] [--workspace W] [--limit N] [--draft | --ready] [--checks]` — the PRs **you authored, across every workspace you belong to**; needs no repository
 - `af bb pr get <id>`
 - `af bb pr diff <id>`
-- `af bb pr create --title T [--from B] [--to B] [--description / --description-file F] [--reviewers a,b] [--draft]`
+- `af bb pr create --title T [--from B] [--to B] [--description TEXT | --description-file <path|->] [--reviewers a,b] [--draft]`
     - `--from` also accepts `--source` / `--src`; `--to` also accepts `--destination` / `--dest` (af's own README uses the alias spelling)
-- `af bb pr update <id> [--title T] [--description / --description-file F] [--reviewers a,b]`
+- `af bb pr update <id> [--title T] [--description TEXT | --description-file <path|->] [--reviewers a,b] [--ready | --draft]`
+    - `--reviewers` replaces the whole list; `--reviewers ""` clears it
+- `af bb pr ready <id>` / `af bb pr draft <id>` — mark a draft ready for review, or move an open PR back to draft (same as `pr update --ready` / `--draft`)
 - `af bb pr approve <id>`
 - `af bb pr unapprove <id>`
 - `af bb pr request-changes <id>`
@@ -94,6 +97,14 @@ Reviewers must be passed as Bitbucket Cloud **account IDs** (not usernames). Use
 
 `pr status` is informational and **always exits 0**, even when a status is `FAILED`. Never gate a script on its exit code — parse `--json` instead.
 
+**The list tables.** `pr list` and `pr mine` always show **Review** (`✓n` approvals, `✗n` changes requested, `○n` reviewers yet to respond) and **Tasks** (open tasks), at no extra request cost. `--checks` adds **Builds** (the head commit's statuses) and **Conflicts** for the open PRs listed, at about three requests per open PR — fine for a handful, so combine it with `--limit` or `--mine` on big lists. `--checks` is informational: it never changes the exit code and does nothing with `--json`. There is no "mergeable" verdict, because Bitbucket Cloud has no public merge-check API.
+
+**`pr mine`** ignores `af.json` and the git remote; only `--workspace` narrows it. Without `--limit` it drains every page, so pair `--state ALL` with `--limit`. A workspace or repository access token authenticates as a bot, so "mine" is then the bot's PRs.
+
+**Drafts.** A draft shows as `OPEN (draft)`; `--draft` / `--ready` filter the lists to drafts, or to PRs that are not drafts. Reviewers on a draft are not notified until it is marked ready, and a draft cannot be merged — run `af bb pr ready <id>` first. `--ready` / `--draft` combine with the other `pr update` flags in one call. `pr update` only works on an `OPEN` pull request.
+
+**Text input.** Descriptions and comment and task bodies are sent as typed and rendered as markdown. For multi-line text use `--body-file` / `--description-file` with a path, or `-` and a quoted heredoc (see "Write a multi-line comment or description") — inside quotes `\n` is never a newline. `pr create`, `pr update`, `pr ready`, `pr draft`, `pr comment …` and `pr task …` reject unknown options and extra positional words; every subcommand accepts `--name=value`.
+
 ### PR Comments
 
 Comment body shape is determined by flags on `add`:
@@ -101,7 +112,7 @@ Comment body shape is determined by flags on `add`:
 - `af bb pr comment list <pr-id> [--resolved | --unresolved]`
     - The two flags are mutually exclusive. Resolution is a **thread** property: the filter keeps or drops whole threads by their root comment's state, so the replies of a matching thread are retained. It narrows `--json` output too.
 - `af bb pr comment get <pr-id> <cid>`
-- `af bb pr comment add <pr-id> --body / --body-file [--file PATH --line N] [--reply-to CID]`
+- `af bb pr comment add <pr-id> --body TEXT | --body-file <path|-> [--file PATH --line N] [--reply-to CID]`
     - `--file PATH --line N` makes the comment an inline anchor
     - `--reply-to CID` threads the comment as a reply
 - `af bb pr comment update <pr-id> <cid> --body / --body-file`
@@ -167,6 +178,37 @@ af bb src ls src/auth --ref release/2.1 --recursive
 af bb diff main..feature/sso --stat   # summary first
 af bb diff main..feature/sso          # then the full diff
 ```
+
+### See where my pull requests stand
+
+```bash
+af bb pr mine                          # my open PRs in every workspace, with Review and Tasks
+af bb pr mine --checks                 # plus Builds and Conflicts
+af bb pr mine --state ALL --limit 20   # the 20 most recently updated, any state
+af bb pr list --ready --checks         # this repo's open PRs that are not drafts
+```
+
+### Open a draft, then mark it ready
+
+```bash
+af bb pr create --title "Add SSO login" --draft
+# ...push more commits; reviewers are not notified yet...
+af bb pr update 42 --description-file ./PR_BODY.md --ready   # final description and ready, in one call
+af bb pr ready 42                                            # or just mark it ready
+```
+
+### Write a multi-line comment or description
+
+```bash
+af bb pr comment add 42 --body-file - <<'AF_BODY'
+## Summary
+
+- The retry loop never backs off
+- `MAX_RETRIES` is read but never set
+AF_BODY
+```
+
+Keep the closing `AF_BODY` at the start of its line. The quoted heredoc keeps backticks and `$` literal.
 
 ### Review a PR
 
@@ -259,7 +301,8 @@ af bb pr update 42 --reviewers 557058:abc-123
 - **Reviewers are account IDs only** — usernames silently fail; always resolve via `af bb members`
 - **Workspace tokens beat app passwords** — they're scoped per-workspace and easier to rotate
 - **`--json` for scripting** — pipe through `jq` for automation
-- **PR descriptions from files** — `--description-file ./PR_BODY.md` avoids quoting hell in the shell
+- **PR descriptions from files** — `--description-file ./PR_BODY.md` (or `-` for stdin) avoids quoting hell in the shell
+- **A merge that fails on a draft** — af names `af bb pr ready <id>` in the error; mark it ready and merge again
 
 ## Error Handling
 
