@@ -35,7 +35,7 @@ The target workspace and repo are resolved in this order:
         }
     }
     ```
-3. The git `origin` remote, if it points at `bitbucket.org`
+3. The git `origin` remote, if it points at `bitbucket.org`, `ssh.bitbucket.org`, or `altssh.bitbucket.org`
 4. Error with help text
 
 ## Read-Only Inspection (No Clone Needed)

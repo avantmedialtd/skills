@@ -144,7 +144,7 @@ Credentials live in the environment; **per-project settings** live in an optiona
 ```
 
 - **`jira.customFields`** — maps a friendly alias to a Jira custom field `id` (plus an optional `type`), so you can say `storyPoints` instead of `customfield_10016`. The [jira](skills/jira/) skill relies on these aliases; see its SKILL.md for the supported field types.
-- **`bitbucket`** — default `workspace` / `repo` for the [bitbucket](skills/bitbucket/) skill. Resolution order: `--workspace` / `--repo` flags, then `af.json`, then the git `origin` remote when it points at `bitbucket.org`. (Sonar deliberately has no `af.json` block.)
+- **`bitbucket`** — default `workspace` / `repo` for the [bitbucket](skills/bitbucket/) skill. Resolution order: `--workspace` / `--repo` flags, then `af.json`, then the git `origin` remote when it points at `bitbucket.org`, `ssh.bitbucket.org`, or `altssh.bitbucket.org`. (Sonar deliberately has no `af.json` block.)
 - **`stopHook`** — configures `af stop-hook`, the Claude Code Stop hook that inspects the git diff and skips the slow E2E run when only ignored paths changed. Defaults to `ignoredPaths: ["openspec/"]` and `command: "af e2e"`; an `ignoredPaths` you supply **replaces** the default list rather than extending it.
 
 ## Skill Format
